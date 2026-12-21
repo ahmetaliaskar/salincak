@@ -1,0 +1,15 @@
+{
+  "name": "Salıncak",
+  "short_name": "Salıncak",
+  "description": "Ayres Duyu Bütünleme odaklı ergoterapi rapor masası",
+  "lang": "tr",
+  "start_url": "./#yeni",
+  "display": "standalone",
+  "background_color": "#E4EBE6",
+  "theme_color": "#2E5B4F",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

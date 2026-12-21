@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Salıncak</title>
+<meta name="theme-color" content="#2E5B4F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Salıncak">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="#yeni" aria-label="Salıncak, yeni rapor">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 4v20M32 4v20" /><path class="seat" d="M5 26c5 5 25 5 30 0" /><circle cx="20" cy="17" r="4.5" /></svg>
+    <span>Salıncak</span>
+  </a>
+  <nav class="tabs" aria-label="Bölümler">
+    <a href="#yeni" data-view="yeni">Yeni rapor</a>
+    <a href="#rapor" data-view="rapor" hidden id="tab-rapor">Açık rapor</a>
+    <a href="#arsiv" data-view="arsiv">Arşiv</a>
+    <a href="#ayarlar" data-view="ayarlar">Ayarlar</a>
+  </nav>
+</header>
+
+<main>
+<!-- YENİ RAPOR -->
+<section id="view-yeni" class="view">
+  <form id="case-form" class="case" autocomplete="off">
+    <div class="case-main">
+      <h1>Vaka notları</h1>
+      <p class="lede">Seansta ne gördüysen yaz; dağınık olabilir, cümle olması gerekmez. Rapor yalnız buraya yazdıklarına dayanır.</p>
+
+      <fieldset class="row3">
+        <label>Danışan <small>baş harfler yeterli</small><input name="initials" placeholder="E. K." required></label>
+        <label>Yaş<input name="age" placeholder="5 yaş 4 ay"></label>
+        <label>Cinsiyet
+          <select name="sex"><option value="">Belirtme</option><option>Kız</option><option>Erkek</option></select>
+        </label>
+      </fieldset>
+      <fieldset class="row2">
+        <label>Tanı / ön tanı<input name="diagnosis" placeholder="Otizm spektrum bozukluğu, DEHB, gelişimsel gecikme..."></label>
+        <label>Değerlendirme tarihi<input name="date" type="date"></label>
+      </fieldset>
+
+      <label class="block">Yönlendirme nedeni ve aile öyküsü
+        <textarea name="history" rows="4" placeholder="Kim yönlendirdi, ailenin en çok zorlandığı şey ne, doğum/gelişim öyküsü, aldığı diğer destekler..."></textarea>
+      </label>
+
+      <div class="block">
+        <span class="lbl">Kullanılan değerlendirmeler</span>
+        <div class="chips" id="tools">
+          <label><input type="checkbox" value="Ayres klinik gözlemleri"><span>Ayres klinik gözlemleri</span></label>
+          <label><input type="checkbox" value="EASI"><span>EASI</span></label>
+          <label><input type="checkbox" value="SIPT"><span>SIPT</span></label>
+          <label><input type="checkbox" value="Duyu Profili 2 (SP2)"><span>Duyu Profili 2</span></label>
+          <label><input type="checkbox" value="SPM-2"><span>SPM-2</span></label>
+          <label><input type="checkbox" value="DeGangi-Berk"><span>DeGangi-Berk</span></label>
+          <label><input type="checkbox" value="BOT-2"><span>BOT-2</span></label>
+          <label><input type="checkbox" value="Beery VMI"><span>Beery VMI</span></label>
+          <label><input type="checkbox" value="COPM"><span>COPM</span></label>
+          <label><input type="checkbox" value="Aile görüşmesi"><span>Aile görüşmesi</span></label>
+          <label><input type="checkbox" value="Okul gözlemi"><span>Okul gözlemi</span></label>
+        </div>
+        <input name="toolsOther" placeholder="Başka bir test ya da ölçek">
+      </div>
+
+      <label class="block">Test puanları
+        <textarea name="scores" rows="3" placeholder="SP2: duyusal arayış çok daha fazla, kaçınma tipik... ya da puan kâğıdının fotoğrafını sağ taraftan ekle."></textarea>
+      </label>
+
+      <label class="block big">Seans gözlemleri
+        <span class="mic-wrap"><textarea name="observations" rows="9" required placeholder="Örn: Salıncağa binmek istemedi, ayakları yerden kesilince annesine uzandı. Trambolinde 10 dk durmadan zıpladı. Tek ayak üstünde 3 sn. Makas kullanırken dili dışarıda, kâğıdı sabitleyemiyor..."></textarea>
+        <button type="button" class="mic" data-for="observations" aria-label="Sesle yaz"><svg viewBox="0 0 24 24"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zM6 11a6 6 0 0 0 12 0M12 17v4"/></svg></button></span>
+      </label>
+
+      <details class="domains">
+        <summary>Alanlara göre ayrı not almak istersen</summary>
+        <div class="domain-grid">
+          <label>Duyusal modülasyon<textarea name="d_mod" rows="2" placeholder="Aşırı/az tepki, arayış, kaçınma, uyarılmışlık"></textarea></label>
+          <label>Dokunsal<textarea name="d_tac" rows="2"></textarea></label>
+          <label>Vestibüler<textarea name="d_ves" rows="2"></textarea></label>
+          <label>Proprioseptif<textarea name="d_pro" rows="2"></textarea></label>
+          <label>Postüral-oküler<textarea name="d_pos" rows="2" placeholder="Pron ekstansiyon, supin fleksiyon, göz takibi"></textarea></label>
+          <label>Praksis<textarea name="d_prx" rows="2" placeholder="İdeasyon, motor planlama, taklit, sekanslama"></textarea></label>
+          <label>Bilateral entegrasyon<textarea name="d_bis" rows="2"></textarea></label>
+          <label>Görsel algı / görsel-motor<textarea name="d_vis" rows="2"></textarea></label>
+        </div>
+      </details>
+
+      <label class="block">Günlük yaşam ve katılım
+        <textarea name="participation" rows="3" placeholder="Uyku, yemek, giyinme, tuvalet, banyo, oyun, kreş/okul, aile etkinlikleri..."></textarea>
+      </label>
+      <label class="block">Güçlü yanlar ve ilgi alanları
+        <textarea name="strengths" rows="2" placeholder="Dinozorları çok seviyor, ritmik oyunlarda gülüyor..."></textarea>
+      </label>
+      <label class="block">Ailenin öncelikleri / hedef fikirleri
+        <textarea name="priorities" rows="2"></textarea>
+      </label>
+      <label class="block" id="prev-wrap" hidden>Önceki hedefler ve şimdiki durum
+        <textarea name="previous" rows="3" placeholder="İlerleme ya da sonlandırma raporu için: önceki hedefler, şu anki düzeyi"></textarea>
+      </label>
+    </div>
+
+    <aside class="case-side">
+      <div class="side-sticky">
+        <h2>Rapor</h2>
+        <label>Tür
+          <select name="kind" id="kind">
+            <option value="ilk">İlk değerlendirme</option>
+            <option value="ilerleme">İlerleme</option>
+            <option value="taburcu">Sonlandırma</option>
+          </select>
+        </label>
+        <label>Kim okuyacak
+          <select name="audience">
+            <option value="kurum">Kurum içi / meslektaş</option>
+            <option value="hekim">Hekim</option>
+            <option value="aile">Aile</option>
+            <option value="okul">Okul</option>
+          </select>
+        </label>
+        <div class="seg" role="radiogroup" aria-label="Anlatım">
+          <span class="lbl">Anlatım</span>
+          <label><input type="radio" name="voice" value="edilgen" checked><span>gözlendi</span></label>
+          <label><input type="radio" name="voice" value="ben"><span>gözlemledim</span></label>
+          <label><input type="radio" name="voice" value="biz"><span>gözlemledik</span></label>
+        </div>
+        <div class="seg" role="radiogroup" aria-label="Uzunluk">
+          <span class="lbl">Uzunluk</span>
+          <label><input type="radio" name="length" value="kisa"><span>Kısa</span></label>
+          <label><input type="radio" name="length" value="orta" checked><span>Orta</span></label>
+          <label><input type="radio" name="length" value="uzun"><span>Ayrıntılı</span></label>
+        </div>
+
+        <div class="attach">
+          <span class="lbl">Ekler <small>puan kâğıdı fotoğrafı, eski rapor, PDF makale</small></span>
+          <label class="file-btn"><input type="file" id="files" accept="image/*,application/pdf" multiple>Dosya ekle</label>
+          <ul id="file-list" class="mini-list"></ul>
+        </div>
+
+        <div class="attach">
+          <span class="lbl">Kendi kaynakların <small>DOI yapıştır, rapor bunlara öncelik verir</small></span>
+          <div class="doi-row"><input id="doi-input" placeholder="10.5014/ajot..." inputmode="url"><button type="button" id="doi-add" class="ghost">Ekle</button></div>
+          <ul id="doi-list" class="mini-list"></ul>
+        </div>
+
+        <button type="submit" class="primary" id="go">Kaynakları tara ve raporu yaz</button>
+        <p class="fine">Notlar yalnızca Gemini'ye gönderilir. Ad soyad yerine baş harf kullan.</p>
+      </div>
+    </aside>
+  </form>
+</section>
+
+<!-- RAPOR -->
+<section id="view-rapor" class="view" hidden>
+  <ol class="trail" id="trail" aria-live="polite"></ol>
+  <div class="desk">
+    <div class="paper-wrap">
+      <div class="toolbar" id="toolbar" hidden>
+        <button type="button" id="b-edit" class="ghost" aria-pressed="false">Elle düzenle</button>
+        <button type="button" id="b-copy" class="ghost">Kopyala</button>
+        <button type="button" id="b-word" class="ghost">Word indir</button>
+        <button type="button" id="b-print" class="ghost">Yazdır / PDF</button>
+      </div>
+      <article class="paper" id="paper"></article>
+      <form class="revise" id="revise" hidden>
+        <label for="revise-in">Değiştirmek istediğin bir şey var mı?</label>
+        <div class="revise-row">
+          <input id="revise-in" placeholder="Örn: hedefleri 3'e indir, aileye yönelik bölümü daha sıcak yaz">
+          <button class="primary" type="submit">Yeniden yaz</button>
+        </div>
+      </form>
+    </div>
+    <aside class="rail" id="rail">
+      <section id="notes-box" hidden>
+        <h3>Sana notlar</h3>
+        <ul id="notes"></ul>
+      </section>
+      <section>
+        <h3>Taranan kaynaklar</h3>
+        <p class="fine" id="src-hint">Raporda kullanılanlar işaretli. Dokunarak özetini aç.</p>
+        <ul id="src-list" class="src-list"></ul>
+      </section>
+    </aside>
+  </div>
+</section>
+
+<!-- ARŞİV -->
+<section id="view-arsiv" class="view" hidden>
+  <h1>Arşiv</h1>
+  <p class="lede">Raporlar yalnızca bu tablette saklanır.</p>
+  <ul id="archive" class="archive"></ul>
+</section>
+
+<!-- AYARLAR -->
+<section id="view-ayarlar" class="view narrow" hidden>
+  <h1>Ayarlar</h1>
+  <form id="settings">
+    <label class="block">Gemini API anahtarı
+      <input name="key" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
+      <small>Google AI Studio'dan al: aistudio.google.com/apikey. Anahtar yalnızca bu cihazda saklanır.</small>
+    </label>
+    <div class="row-btn"><button type="button" id="test-key" class="ghost">Anahtarı dene</button><span id="key-state" class="fine"></span></div>
+
+    <label class="block">Rapor yazan model
+      <select name="writer" id="writer-sel"><option value="">Otomatik (en iyisini dene)</option></select>
+    </label>
+
+    <fieldset class="row2">
+      <label>Ad soyad ve unvan<input name="therapist" placeholder="Uzm. Erg. ..."></label>
+      <label>Kurum<input name="clinic" placeholder="Kurum adı"></label>
+    </fieldset>
+
+    <label class="block">Kendi yazım sesin
+      <textarea name="style" rows="8" placeholder="Daha önce yazdığın bir raporun bir bölümünü buraya yapıştır (kişisel bilgileri sil). Salıncak içeriği değil, yazış biçimini örnek alır."></textarea>
+    </label>
+
+    <button class="primary" type="submit">Kaydet</button>
+    <span id="saved" class="fine" hidden>Kaydedildi.</span>
+  </form>
+</section>
+</main>
+
+<div id="pop" class="pop" role="dialog" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
