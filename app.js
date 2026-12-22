@@ -1,9 +1,9 @@
-import {lookup,TOPICS} from './evidence.js';
+import {excerpt} from './evidence.js';
 import {AUDIT,lines,inspect} from './guard.js';
 // Salıncak: Ayres Duyu Bütünleme odaklı ergoterapi rapor masası
-import { CORE, inText, apaHTML, sourceLink, lastName } from './sources.js';
-import { generate, stream, listModels, fileToPart, WRITER_CHAIN, FAST_CHAIN } from './gemini.js';
-import { PLANNER_SYSTEM, writerSystem, writerUser, POLISH_SYSTEM, REVISE_SYSTEM, BANNED_PHRASES } from './prompts.js';
+import { inText, apaHTML, sourceLink, lastName } from './sources.js';
+import { generate, stream, listModels, fileToPart, FAST_CHAIN } from './gemini.js';
+import { PLANNER_SYSTEM, writerSystem, writerUser, REVISE_SYSTEM } from './prompts.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -27,7 +27,7 @@ const fmtDate = (d) => (d ? new Date(d).toLocaleDateString('tr-TR', { day: 'nume
 function route() {
   const v = (location.hash || '#yeni').slice(1);
   if (v==='rapor' && !current && !busy) {location.hash='#yeni';return;}
-  const view = ['yeni', 'rapor', 'arsiv', 'ayarlar'].includes(v) ? v : 'yeni';
+  const view = ['yeni', 'literatur', 'rapor', 'arsiv', 'ayarlar'].includes(v) ? v : 'yeni';
   $$('.view').forEach((s) => (s.hidden = s.id !== 'view-' + view));
   $$('.tabs a').forEach((a) => { if (a.dataset.view === view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (view === 'arsiv') renderArchive();
@@ -152,7 +152,7 @@ function mdToHtml(md,map,checks=[]) {
     const content=inline(text.replace(/^(?:#{1,4}|[-*•]|\d+[.)])\s+/,''),map);
     const reason=alerts.get(line);
     html+='<'+el+' data-line="'+line+'">'+(reason?'<mark title="'+esc(reason)+'">'+content+'</mark>':content)+'</'+el+'>';
-    if (heading && section!=='case' && (previous!==section || /^#{1,2} /.test(text)))
+    if (heading && ['goal','plan'].includes(section) && (previous!==section || /^#{1,2} /.test(text)))
       html+='<p class="proposal">Öneri · Süpervizörle görüşülecek</p>';
     previous=section;
   }
@@ -224,9 +224,10 @@ function renderRail(rep) {
   const used = new Set(usedIds(rep.md, map));
   const label = { C: 'Temel ASI', P: 'PubMed', U: 'Senin eklediğin' };
   const list = [...rep.sources].sort((a, b) => used.has(b.id) - used.has(a.id));
+  $('#src-list').closest('section').hidden=!list.length;
   $('#src-list').innerHTML = list.map((s) => {
     const link = sourceLink(s);
-    const abs = s.note || s.abstract || 'Özet yok.';
+    const abs = s.abstract || s.note || 'Özet yok.';
     return `<li class="${used.has(s.id) ? 'used' : ''}" data-id="${s.id}"><span class="tag">${esc(s.id)+" · "+label[s.id[0]]}${used.has(s.id) ? ', raporda' : ''}</span><b>${esc(s.title)}</b><span class="yr">${esc(inText(s))}${s.journal ? ', ' + esc(s.journal) : ''}</span><div class="abs">${esc(abs)}${link ? `<br><a href="${esc(link)}" target="_blank" rel="noopener">Makaleyi aç</a>` : ''}</div></li>`;
   }).join('');
   $('#notes').innerHTML = (rep.notes || []).map((n) => `<li>${esc(n)}</li>`).join('');
@@ -246,7 +247,7 @@ paper.addEventListener('click', (e) => {
   const map = sourceMap(current);
   pop.innerHTML = c.dataset.ids.split(',').map((id) => map.get(id)).filter(Boolean).map((s) => {
     const link = sourceLink(s);
-    return `<div class="one"><b>${esc(s.title)}</b><div>${esc(inText(s))}${s.journal ? ', <i>' + esc(s.journal) + '</i>' : ''}</div><p>${esc((s.note || s.abstract || '').slice(0, 320))}${(s.note || s.abstract || '').length > 320 ? '…' : ''}</p>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Makaleyi aç</a>` : ''}</div>`;
+    return `<div class="one"><b>${esc(s.title)}</b><div>${esc(inText(s))}${s.journal ? ', <i>' + esc(s.journal) + '</i>' : ''}</div><p>${esc((s.abstract || s.note || '').slice(0, 320))}${(s.abstract || s.note || '').length > 320 ? '…' : ''}</p>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Makaleyi aç</a>` : ''}</div>`;
   }).join('');
   pop.hidden = false; pop.dataset.t = Date.now();
   const r = c.getBoundingClientRect();
@@ -257,78 +258,7 @@ paper.addEventListener('click', (e) => {
 document.addEventListener('click', (e) => { if (!pop.hidden && !pop.contains(e.target)) pop.hidden = true; });
 window.addEventListener('scroll', () => { if (Date.now() - (+pop.dataset.t || 0) > 400) pop.hidden = true; }, { passive: true });
 
-// Kalıp sayacı: yasaklı ifadeler + art arda -maktadır + "Bu durum" açılışları
-function styleScore(t) {
-  const low = t.toLocaleLowerCase('tr');
-  let n = BANNED_PHRASES.reduce((a, b) => a + low.split(b).length - 1, 0);
-  n += (low.match(/m[ae]kt[ae]d[ıi]r\./g) || []).length > 4 ? (low.match(/m[ae]kt[ae]d[ıi]r\./g).length - 4) : 0;
-  n += (t.match(/(^|\. )Bu durum/g) || []).length;
-  n += (t.match(/^[-*]\s+\*{0,2}[A-ZÇĞİÖŞÜ][^:\n]{2,30}:/gm) || []).length;
-  return n;
-}
-const links = a => '<a target="_blank" rel="noreferrer" href="https://pubmed.ncbi.nlm.nih.gov/'+esc(a.pmid)+'/">PMID '+esc(a.pmid)+'</a> · <a target="_blank" rel="noreferrer" href="https://doi.org/'+esc(a.doi)+'">DOI '+esc(a.doi)+'</a>';
-const citation = a => '<b>'+esc(a.title)+'</b><p>'+esc(a.journal)+' · '+esc(a.year)+' · İlk yazar '+esc(a.author)+'</p><p>'+esc(a.design)+' · Künye kontrolü '+fmtDate(a.checkedAt)+'</p>'+links(a);
-const abstractHTML = a => a.abstract.map(part=>'<p>'+(part.label?'<strong>'+esc(part.label)+'</strong> — ':'')+esc(part.body)+'</p>').join('');
-$('#topic').innerHTML = Object.entries(TOPICS).map(([id,name])=>'<option value="'+id+'">'+esc(name)+'</option>').join('');
-// Curated DOI shortcuts only. Never pass handwritten study summaries to the writer.
-const library = $('#library');
-for (const item of CORE.filter(a=>a.doi)) {
-  library.add(new Option(inText(item)+' · '+item.doi,item.doi));
-}
-library.onchange=()=>{
-  if (!library.value) return;
-  $('#doi-input').value=library.value;
-  $('#doi-add').click();
-};
-function showSelected() {
-  const container = $('#selected');
-  container.replaceChildren();
-  for (const a of selected) {
-    const box = document.createElement('div');
-    box.className = 'study';
-    box.innerHTML = '<b>'+esc(a.title)+'</b><br><button type="button" class="ghost">Listeden çıkar</button>';
-    box.querySelector('button').onclick = () => {
-      selected = selected.filter(item=>item.doi!==a.doi);
-      showSelected();
-    };
-    container.append(box);
-  }
-}
-async function findArticles(query) {
-  const version = ++generation;
-  const status = $('#status');
-  const results = $('#results');
-  results.replaceChildren();
-  status.textContent = 'PubMed ve Crossref kayıtları karşılaştırılıyor…';
-  $('#search').disabled = $('#doi-add').disabled = true;
-  try {
-    const {items,skipped,failed} = await lookup(query);
-    if (version!==generation) return;
-    status.textContent = (items.length ? items.length+' kaydın künyesi eşleşti. Bu kontrol çalışmanın kalitesini veya vaka ile ilişkisini doğrulamaz.' : 'Uygun kayıt bulunamadı.') +
-      (skipped ? ' '+skipped+' kayıt doğrulanamadı ve gösterilmedi.' : '') + (failed?' Bazı isteklere yanıt alınamadı.':'');
-    for (const a of items) {
-      const card = document.createElement('article');
-      card.className = 'study';
-      card.innerHTML = citation(a)+'<details><summary>PubMed özetini incele</summary>'+abstractHTML(a)+
-        '<label><input type="checkbox"> Özeti okudum ve konuyla ilgili buldum.</label><button type="button" class="ghost" disabled>Okuma listesine ekle</button></details>';
-      const button = card.querySelector('button');
-      card.querySelector('input').onchange = e=>button.disabled = !e.target.checked;
-      button.onclick = () => {
-        if (version!==generation || !card.querySelector('input').checked) return;
-        if (selected.some(s=>s.doi===a.doi || s.pmid===a.pmid)) return toast('Zaten listede.');
-        selected.push(a);
-        showSelected();
-        toast('Okuma listesine eklendi.');
-      };
-      results.append(card);
-    }
-  } catch(error) { if (version===generation) status.textContent=error.message; }
-  finally { if (version===generation) $('#search').disabled = $('#doi-add').disabled = false; }
-}
-$('#search').onclick = ()=>findArticles({topic:$('#topic').value});
-$('#doi-add').onclick = ()=>findArticles({doi:$('#doi-input').value.trim() || ' '});
-$('#doi-input').onkeydown = e=>{ if (e.key==='Enter') { e.preventDefault(); $('#doi-add').click(); } };
-let selected=[], generation=0, busy=false, editing=false;
+let busy=false, editing=false;
 const confirmed = $('#confirm');
 const editingBox = $('#edit-wrap');
 const id = ()=>crypto.getRandomValues(new Uint32Array(4)).join('-');
@@ -345,11 +275,9 @@ function resetExtract() {
 $('#extracted').oninput=()=>$('#accept-file').checked=false;
 $('#clear').onclick=()=>{
   if (busy || !confirm('Vaka formu ve açık taslak temizlensin mi? Arşiv kayıtları korunur.')) return;
-  generation++;
   stopMic();
-  form.reset(); localDate(); attachments=[]; selected=[]; drawMini(); showSelected();
-  $('#questions').replaceChildren(); $('#results').replaceChildren(); $('#status').textContent='';
-  $('#search').disabled=$('#doi-add').disabled=false;
+  form.reset(); localDate(); attachments=[]; drawMini();
+  $('#questions').replaceChildren();
   $('#prev-wrap').hidden=true;
   current=null; paper.replaceChildren(); trail.replaceChildren();
   $('#tab-rapor').hidden=$('#toolbar').hidden=$('#verification').hidden=$('#revise').hidden=true;
@@ -416,10 +344,6 @@ $('#ask').onclick=()=>run(async()=>{
     $('#questions').innerHTML=qs.length?qs.map(q=>'<li>'+esc(q)+'</li>').join(''):'Ek soru üretilmedi.';
   } catch(e) { $('#questions').textContent='Sorular hazırlanamadı.'; throw e; }
 });
-function asSource(a,code) {
-  return {...a,id:code,kind:'article',types:[a.design],title:a.title.replace(/\.$/,''),
-    abstract:a.abstract.map(p=>(p.label?p.label+': ':'')+p.body).join('\n')};
-}
 function updateControls() {
   const rep=current;
   const passed=rep?.version===3 && rep.checked===rep.md && rep.checks?.length && !rep.checks.some(c=>c.issues.length);
@@ -462,6 +386,14 @@ function showChecks(rep) {
     c.issues.map(t=>'<p class="issue">'+esc(t)+'</p>').join('')+'</article>').join('');
   $('#checks').parentElement.hidden=!failed.length;
   $('#checks').parentElement.open=false;
+  const links=(rep.checks||[]).flatMap(c=>(c.matches||[]).map(m=>
+    '<article><b>'+c.line+' · '+esc(m.sentence)+'</b><p>'+
+    (m.note?(m.issues.length?'En yakın not · ':'Özgün not · ')+esc(m.note):'Eşleşen not bulunamadı.')+'</p></article>'));
+  for (const c of rep.checks||[]) if (c.support) links.push(
+    '<article><b>'+c.line+' · '+esc(c.text)+'</b><p>PubMed özetinden · '+esc(c.support)+'</p></article>');
+  $('#matches').innerHTML=links.join('');
+  $('#matches').parentElement.hidden=!links.length;
+  $('#matches').parentElement.open=false;
   updateControls();
 }
 function display(rep) {
@@ -483,16 +415,16 @@ async function audit(rep) {
   display(rep);
   try {
     const used=usedIds(rep.md,sourceMap(rep));
-    const evidence=Object.fromEntries(rep.sources.filter(a=>used.includes(a.id)).map(a=>[a.id,a.abstract||a.note]));
+    const evidence=Object.fromEntries(rep.sources.filter(a=>used.includes(a.id)).map(a=>[a.id,excerpt(a)]));
     const rows=lines(rep.md).filter(r=>!r.heading);
-    const {warnings}=await json(AUDIT,{CASE:notes,evidence,rows},8192);
+    const {warnings,proof=[]}=await json(AUDIT,{CASE:notes,evidence,rows},8192);
     if(!Array.isArray(warnings)||warnings.some(w=>!rows.some(r=>r.line===w?.line)||typeof w.reason!=='string'||!w.reason.trim())) throw Error('Yanıt eksik.');
-    rep.checks=inspect(rep.md,notes,rep.sources,warnings);
+    rep.checks=inspect(rep.md,notes,rep.sources,warnings,proof);
     rep.checked=rep.md;
     rep.error='';
     s.ok(rep.checks.filter(c=>c.issues.length).length+' uyarılı satır');
   } catch {
-    rep.error='Anlam denetimi tamamlanmadı. Sayı ve kaynak kodu kontrolleri uygulandı.';
+    rep.error='Anlam denetimi tamamlanmadı. Yerel not, ölçü ve kaynak kontrolleri uygulandı.';
     s.err(rep.error);
   }
   display(rep);
@@ -537,28 +469,15 @@ async function buildDraft(rep,ask) {
   stepWrite.ok(result.model);
   const next=draft(rep);
   next.model=result.model; next.md=body; next.notes=[...new Set([...rep.questions,...extra.filter(t=>t.endsWith("?"))])];
-  if(!ask) {
-    showPreview(rep,body);
-    const polish=step('Dil düzenlemesi');
-    try {
-      const p=await generate(settings.key,{system:POLISH_SYSTEM,parts:[{text:body}],temperature:0.25,maxTokens:24000},{chain:WRITER_CHAIN,preferred:result.model});
-      const pol=splitNotes(p.text).body;
-      const markers=t=>JSON.stringify(t.match(/\[\[.*?\]\]|[-−]?\d+(?:[.,]\d+)?/g)||[]);
-      if(markers(pol)===markers(body) && pol.length>body.length*.75 && styleScore(pol)<=styleScore(body)) {
-        next.md=pol; polish.ok('Ölçü ve atıf dizisi korundu');
-      } else polish.ok('İlk metin korundu');
-    } catch {polish.err('İlk metin korundu');}
-  }
   return next;
 }
 form.onsubmit=e=>{
   e.preventDefault();
   run(async()=>{
     const fd=inputs();
-    const own=selected.map((a,i)=>asSource(a,'U'+(i+1)));
     const opts={kind:fd.kind,audience:fd.audience,voice:fd.voice,length:fd.length,styleSample:settings.style};
     const profile={clinic:settings.clinic,therapist:settings.therapist};
-    const rep={version:3,form:fd,profile,opts,questions:[],sources:[...own,...CORE.filter(a=>a.kind==='book')]};
+    const rep={version:3,form:fd,profile,opts,questions:[],sources:[]};
     current=null; editing=false; editingBox.hidden=true; paper.hidden=false;
     trail.replaceChildren(); paper.replaceChildren(); $('#src-list').replaceChildren();
     $('#toolbar').hidden=$('#verification').hidden=$('#notes-box').hidden=true;
@@ -569,17 +488,7 @@ form.onsubmit=e=>{
     try {
       plan=await json(PLANNER_SYSTEM,{text:caseText(fd)});
       rep.questions=questions(plan); s.ok();
-    } catch { s.err('Plan alınamadı. ASI konusuyla devam ediliyor.'); }
-    if($('#auto').checked) {
-      const scan=step('PubMed ve Crossref taranıyor');
-      try {
-        const basic=CORE.filter(a=>['C6','C7','C8','C10'].includes(a.id));
-        const result=await lookup({topic:'asi',groups:plan.groups,library:basic.map(a=>a.doi)});
-        const extra=result.items.filter(a=>!own.some(b=>a.doi===b.doi || a.pmid===b.pmid));
-        rep.sources.push(...extra.map((a,i)=>asSource(a,CORE.find(c=>c.doi?.toLowerCase()===a.doi)?.id || 'P'+(i+1))));
-        scan.ok(extra.length+' ek yayın · '+result.skipped+' elenen kayıt'+(result.failed?' · bazı sorgular tamamlanamadı':''));
-      } catch(error) {scan.err(error.message+' Temel kitaplar ve seçili kaynaklarla devam.');}
-    }
+    } catch { s.err('Eksik bilgi soruları hazırlanamadı.'); }
     renderRail({...rep,md:''});
     await write(rep);
   });

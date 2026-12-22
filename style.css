@@ -287,7 +287,6 @@ button { font: 600 16px/1 var(--ui); cursor: pointer; border-radius: 999px; min-
 #archive button.t { text-align:left; font:inherit; background:transparent; border:0; color:inherit; cursor:pointer; min-width:0 }
 #archive .t span { display:block }
 .case-side, .side-sticky, .rail { min-width:0 }
-.side-sticky:has(#research[open]) { position:static }
 @media (max-width:560px) { .paper .head .who { text-align:left } }
 @media print { .paper .verbatim { white-space:pre-wrap } }
 button:disabled { opacity:.52; cursor:not-allowed }
@@ -295,9 +294,9 @@ button:disabled { opacity:.52; cursor:not-allowed }
 .verification details,.verification label { margin:14px 0 }
 .verification summary { cursor:pointer; color:var(--spruce); font-weight:600 }
 .verification button { margin:4px 0 }
-#checks { max-height:45vh; overflow:auto; font-size:15px }
-#checks article { border-top:1px solid var(--line); padding:10px 0 }
-#checks p { margin:4px 0 }
+#checks, #matches { max-height:45vh; overflow:auto; font-size:15px }
+#checks article, #matches article { border-top:1px solid var(--line); padding:10px 0 }
+#checks p, #matches p { margin:4px 0 }
 #checks small { display:block; margin:6px 0; font-size:14px }
 #checks .issue, .issue, .badref { color:var(--err); font-weight:600 }
 #questions:empty { display:none }
@@ -314,3 +313,13 @@ button:disabled { opacity:.52; cursor:not-allowed }
 /* Yerleşik yazdırma kısayolu da yarım yanıtı dışarı aktarmasın. */
 @media screen { #preview:not([hidden]) + #paper { display:none } }
 @media print { #preview, #paper:empty { display:none !important } }
+
+#research,.reading { background:white; padding:22px; border-radius:14px; min-width:0 }
+#research .row3 { display:grid; gap:14px; margin:16px 0 }
+#research details { margin-top:14px }
+#pmc-only { display:inline; width:18px; height:18px; min-height:0; vertical-align:middle; accent-color:var(--spruce) }
+.reading-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px }
+.reading-actions a:first-child { font-weight:600 }
+#external { margin-left:10px; color:var(--spruce) }
+#view-literatur .study p { color:var(--muted) }
+#view-literatur #results { margin-bottom:16px }

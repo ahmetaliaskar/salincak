@@ -87,7 +87,7 @@ export async function lookup({doi, topic, groups, library=[]}) {
       const result = await request(ncbi+'esearch.fcgi?db=pubmed&retmode=json&sort=relevance&retmax=8&term='+encodeURIComponent(term));
       const found=result?.esearchresult?.idlist;
       if (!Array.isArray(found)||result.error||!found.every(id=>/^\d+$/.test(id))) throw Error(unavailable);
-      for (const id of found.slice(0,terms.length>1?4:8)) if(!ids.includes(id)) ids.push(id);
+      for (const id of found.slice(0,index===0 && library.length ? 8 : terms.length>1 ? 4 : 8)) if(!ids.includes(id)) ids.push(id);
     } catch { failed=true; }
   }
   if (!ids.length && failed) throw Error(unavailable);
@@ -117,4 +117,18 @@ export async function lookup({doi, topic, groups, library=[]}) {
   }
   if (!items.length && failed) throw Error(unavailable);
   return {items, skipped:ids.length-items.length, failed};
+}
+
+// Keep the complete record in the reader. Both model calls get the same excerpt.
+export const ABSTRACT_LIMIT = 3000;
+export function excerpt(source) {
+  if (source.kind !== 'article' || !source.checkedAt || !source.doi ||
+      !/^\d+$/.test(source.pmid) || typeof source.abstract !== 'string') return '';
+  const text = source.abstract.trim();
+  if (text.length <= ABSTRACT_LIMIT) return text;
+  const gap = '\n[… kısaltıldı …]\n';
+  const half = Math.floor((ABSTRACT_LIMIT-gap.length)/2);
+  const start = text.slice(0,half).match(/^[\s\S]*[.!?](?=\s)/)?.[0];
+  const end = text.slice(-half).match(/[.!?]\s+([\s\S]+)$/)?.[1];
+  return start && end ? start+gap+end : '';
 }

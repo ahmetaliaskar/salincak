@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header class="bar">
@@ -23,7 +23,8 @@
     <span>Salıncak</span>
   </a>
   <nav class="tabs" aria-label="Bölümler">
-    <a href="#yeni" data-view="yeni">Yeni rapor</a>
+    <a href="#yeni" data-view="yeni">Vaka raporu</a>
+    <a href="#literatur" data-view="literatur">Literatür taraması</a>
     <a href="#rapor" data-view="rapor" hidden id="tab-rapor">Açık rapor</a>
     <a href="#arsiv" data-view="arsiv">Arşiv</a>
     <a href="#ayarlar" data-view="ayarlar">Ayarlar</a>
@@ -35,8 +36,8 @@
 <section id="view-yeni" class="view">
   <form id="case-form" class="case" autocomplete="off">
     <div class="case-main">
-      <h1>Ergoterapi staj asistanı</h1>
-      <p class="lede">Kurgusal veya anonimleştirilmiş eğitim vakaları için. Gemini notlarını düzenler, eksikleri sorar ve taslağı kaynaklarla karşılaştırır.</p>
+      <h1>Vaka raporu</h1>
+      <p class="lede">Kurgusal veya anonimleştirilmiş eğitim vakaları için. Gemini notlarını düzenler, eksikleri sorar ve taslağı vaka notlarıyla karşılaştırır.</p>
       <fieldset class="row3">
         <label>Vaka kodu <small>İsim kullanma</small><input name="initials" placeholder="Vaka 01" required></label>
         <label>Yaş<input name="age" placeholder="5 yaş 4 ay"></label>
@@ -155,19 +156,6 @@
         <button class="ghost" type="button" id="extract">Ekleri Gemini ile oku</button>
         <label id="extract-wrap" hidden>Eklerden aktarılan notlar<textarea id="extracted" rows="6"></textarea></label>
         <label id="extract-check" hidden><input type="checkbox" id="accept-file"> Belgedeki bilgilerle karşılaştırdım</label>
-        <details id="research">
-          <summary>Literatür ekle <small>İsteğe bağlı</small></summary>
-          <p class="fine">Özetli makaleler ve derlemeler taranır. PubMed ve Crossref kayıtları karşılaştırılır. Makalenin konuyla ilişkisini özeti okuyarak değerlendir.</p>
-          <label>Konu<select id="topic"></select></label>
-          <button type="button" class="ghost" id="search">PubMed’de ara</button>
-          <label>ASI kitaplığından DOI seç<select id="library"><option value="">Künye sorgula…</option></select></label>
-          <label>Ya da makale DOI numarası<input id="doi-input" placeholder="10.5014/ajot…"></label>
-          <button type="button" id="doi-add" class="ghost">DOI doğrula</button>
-          <p id="status" role="status" class="fine"></p>
-          <div id="results"></div>
-        </details>
-        <div id="selected"></div>
-        <label><input type="checkbox" id="auto" checked> Vakaya uygun yayınları da tara</label>
         <button type="button" class="ghost" id="ask">Eksik bilgileri sor</button>
         <ul id="questions" aria-live="polite"></ul>
         <button type="submit" class="primary" id="go">Gemini ile rapor yaz</button>
@@ -176,6 +164,38 @@
       </div>
     </aside>
   </form>
+</section>
+
+<section id="view-literatur" class="view" hidden>
+  <h1>Literatür taraması</h1>
+  <p class="lede">Tezin için PubMed’de yayın ara. Makaleleri kendi okuma listende sakla. Gemini anahtarı gerekmez.</p>
+  <div class="case">
+    <div class="case-main">
+      <form id="research">
+        <label>Konu, başlık veya DOI
+          <input type="search" id="query" placeholder='Örn. "occupational therapy" AND autism' required>
+        </label>
+        <div class="row3">
+          <label>İlk yıl<input id="from-year" type="number" min="1500" max="3000" placeholder="Başlangıç"></label>
+          <label>Son yıl<input id="to-year" type="number" min="1500" max="3000" placeholder="Bitiş"></label>
+          <label>Sıralama<select id="order"><option value="relevance">İlgililik</option><option value="pub date">En yeni</option></select></label>
+        </div>
+        <label><input id="pmc-only" type="checkbox"> Yalnızca PubMed Central’daki yayınlar</label>
+        <details><summary>ASI kitaplığından seç</summary><select id="library" aria-label="ASI kitaplığı"><option value="">Makale seç…</option></select></details>
+        <p class="fine">İngilizce terimler ve AND, OR, NOT kullanabilirsin. Yalnızca arama sorgun ve filtrelerin PubMed’e gider. Kişisel bilgi girme.</p>
+        <button type="submit" class="primary" id="search">PubMed’de ara</button>
+        <a id="external" target="_blank" rel="noreferrer" hidden>PubMed’de görüntüle ↗</a>
+      </form>
+      <p id="status" role="status"></p>
+      <div id="results"></div>
+      <button type="button" class="ghost" id="more" hidden>Daha fazla göster</button>
+    </div>
+    <aside class="reading">
+      <h2>Okuma listem <span id="count"></span></h2>
+      <p class="fine">Bu tarayıcıda saklanır. Vaka raporlarına eklenmez.</p>
+      <div id="selected"></div>
+    </aside>
+  </div>
 </section>
 
 <!-- RAPOR -->
@@ -193,7 +213,8 @@
         <h2>Dayanak kontrolü</h2>
         <div id="verdict" role="status"></div>
         <details><summary>Uyarıların gerekçeleri</summary><div id="checks"></div></details>
-        <label id="consent"><input type="checkbox" id="confirm"> Notları, ölçümleri ve kullanılan yayınları kontrol ettim.</label>
+        <details><summary>Özgün notları ve yayın dayanaklarını karşılaştır</summary><div id="matches"></div></details>
+        <label id="consent"><input type="checkbox" id="confirm"> Notları ve ölçümleri kontrol ettim.</label>
         <button type="button" id="save" class="primary">Onayla ve arşive kaydet</button>
         <button type="button" id="audit" class="ghost">Tekrar denetle</button>
       </section>
@@ -260,6 +281,7 @@
 
 <div id="pop" class="pop" role="dialog" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
+<script type="module" src="literature.js?v=6"></script>
 </body>
 </html>
