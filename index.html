@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&family=Onest:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header class="bar">
@@ -35,11 +35,10 @@
 <section id="view-yeni" class="view">
   <form id="case-form" class="case" autocomplete="off">
     <div class="case-main">
-      <h1>Vaka notları</h1>
-      <p class="lede">Seansta ne gördüysen yaz; dağınık olabilir, cümle olması gerekmez. Rapor yalnız buraya yazdıklarına dayanır.</p>
-
+      <h1>Ergoterapi staj asistanı</h1>
+      <p class="lede">Kurgusal veya anonimleştirilmiş eğitim vakaları için. Gemini notlarını düzenler, eksikleri sorar ve taslağı kaynaklarla karşılaştırır.</p>
       <fieldset class="row3">
-        <label>Danışan <small>baş harfler yeterli</small><input name="initials" placeholder="E. K." required></label>
+        <label>Vaka kodu <small>İsim kullanma</small><input name="initials" placeholder="Vaka 01" required></label>
         <label>Yaş<input name="age" placeholder="5 yaş 4 ay"></label>
         <label>Cinsiyet
           <select name="sex"><option value="">Belirtme</option><option>Kız</option><option>Erkek</option></select>
@@ -104,6 +103,13 @@
       <label class="block">Ailenin öncelikleri / hedef fikirleri
         <textarea name="priorities" rows="2"></textarea>
       </label>
+      <details class="domains">
+        <summary>Staj değerlendirmesi ve izlem</summary>
+        <p class="fine">Yalnızca kendi değerlendirmelerini gir. Bunlar gözlemlerden ayrı gösterilir.</p>
+        <label class="block">Stajyerin değerlendirmesi<textarea name="reflection" rows="4"></textarea></label>
+        <label class="block">Süpervizöre sorular<textarea name="questions" rows="3"></textarea></label>
+        <label>Kararlaştırılan izlem planı<textarea name="followup" rows="3"></textarea></label>
+      </details>
       <label class="block" id="prev-wrap" hidden>Önceki hedefler ve şimdiki durum
         <textarea name="previous" rows="3" placeholder="İlerleme ya da sonlandırma raporu için: önceki hedefler, şu anki düzeyi"></textarea>
       </label>
@@ -141,19 +147,32 @@
         </div>
 
         <div class="attach">
-          <span class="lbl">Ekler <small>puan kâğıdı fotoğrafı, eski rapor, PDF makale</small></span>
+          <span class="lbl">Ekler <small>anonim puan kâğıdı, görsel veya PDF vaka notu</small></span>
           <label class="file-btn"><input type="file" id="files" accept="image/*,application/pdf" multiple>Dosya ekle</label>
           <ul id="file-list" class="mini-list"></ul>
         </div>
 
-        <div class="attach">
-          <span class="lbl">Kendi kaynakların <small>DOI yapıştır, rapor bunlara öncelik verir</small></span>
-          <div class="doi-row"><input id="doi-input" placeholder="10.5014/ajot..." inputmode="url"><button type="button" id="doi-add" class="ghost">Ekle</button></div>
-          <ul id="doi-list" class="mini-list"></ul>
-        </div>
-
-        <button type="submit" class="primary" id="go">Kaynakları tara ve raporu yaz</button>
-        <p class="fine">Notlar yalnızca Gemini'ye gönderilir. Ad soyad yerine baş harf kullan.</p>
+        <button class="ghost" type="button" id="extract">Ekleri Gemini ile oku</button>
+        <label id="extract-wrap" hidden>Eklerden aktarılan notlar<textarea id="extracted" rows="6"></textarea></label>
+        <label id="extract-check" hidden><input type="checkbox" id="accept-file"> Belgedeki bilgilerle karşılaştırdım</label>
+        <details id="research">
+          <summary>Literatür ekle <small>İsteğe bağlı</small></summary>
+          <p class="fine">Özetli makaleler ve derlemeler taranır. PubMed ve Crossref kayıtları karşılaştırılır. Makalenin konuyla ilişkisini özeti okuyarak değerlendir.</p>
+          <label>Konu<select id="topic"></select></label>
+          <button type="button" class="ghost" id="search">PubMed’de ara</button>
+          <label>ASI kitaplığından DOI seç<select id="library"><option value="">Künye sorgula…</option></select></label>
+          <label>Ya da makale DOI numarası<input id="doi-input" placeholder="10.5014/ajot…"></label>
+          <button type="button" id="doi-add" class="ghost">DOI doğrula</button>
+          <p id="status" role="status" class="fine"></p>
+          <div id="results"></div>
+        </details>
+        <div id="selected"></div>
+        <label><input type="checkbox" id="auto" checked> Vakaya uygun yayınları da tara</label>
+        <button type="button" class="ghost" id="ask">Eksik bilgileri sor</button>
+        <ul id="questions" aria-live="polite"></ul>
+        <button type="submit" class="primary" id="go">Gemini ile rapor yaz</button>
+        <button type="button" class="ghost" id="clear">Yeni vaka başlat</button>
+        <p class="fine">Notlar, üslup örneği ve okuttuğun ekler Gemini’ye gönderilir. Kimlik bilgisi girme. Yalnızca eğitim amaçlıdır.</p>
       </div>
     </aside>
   </form>
@@ -170,6 +189,16 @@
         <button type="button" id="b-word" class="ghost">Word indir</button>
         <button type="button" id="b-print" class="ghost">Yazdır / PDF</button>
       </div>
+      <section class="verification" id="verification" hidden>
+        <h2>Dayanak kontrolü</h2>
+        <div id="verdict" role="status"></div>
+        <details><summary>Uyarıların gerekçeleri</summary><div id="checks"></div></details>
+        <label id="consent"><input type="checkbox" id="confirm"> Notları, ölçümleri ve kullanılan yayınları kontrol ettim.</label>
+        <button type="button" id="save" class="primary">Onayla ve arşive kaydet</button>
+        <button type="button" id="audit" class="ghost">Tekrar denetle</button>
+      </section>
+      <label hidden id="edit-wrap">Taslağı düzenle<textarea id="editor" rows="18"></textarea></label>
+      <article class="paper" id="preview" hidden></article>
       <article class="paper" id="paper"></article>
       <form class="revise" id="revise" hidden>
         <label for="revise-in">Değiştirmek istediğin bir şey var mı?</label>
@@ -181,7 +210,7 @@
     </div>
     <aside class="rail" id="rail">
       <section id="notes-box" hidden>
-        <h3>Sana notlar</h3>
+        <h3>Kontrol soruları</h3>
         <ul id="notes"></ul>
       </section>
       <section>
@@ -196,7 +225,7 @@
 <!-- ARŞİV -->
 <section id="view-arsiv" class="view" hidden>
   <h1>Arşiv</h1>
-  <p class="lede">Raporlar yalnızca bu tablette saklanır.</p>
+  <p class="lede">Onaylı sürümler bu tarayıcıda saklanır. Tarayıcı verileri silinirse kayıtlar kaybolur.</p>
   <ul id="archive" class="archive"></ul>
 </section>
 
@@ -206,7 +235,7 @@
   <form id="settings">
     <label class="block">Gemini API anahtarı
       <input name="key" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
-      <small>Google AI Studio'dan al: aistudio.google.com/apikey. Anahtar yalnızca bu cihazda saklanır.</small>
+      <small>Google AI Studio'dan al: aistudio.google.com/apikey. Anahtar bu tarayıcıda saklanır ve isteklerde Google’a iletilir.</small>
     </label>
     <div class="row-btn"><button type="button" id="test-key" class="ghost">Anahtarı dene</button><span id="key-state" class="fine"></span></div>
 
@@ -231,6 +260,6 @@
 
 <div id="pop" class="pop" role="dialog" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

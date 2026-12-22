@@ -37,7 +37,46 @@ function body({ system, parts, json, temperature = 0.8, maxTokens = 16384 }) {
   return JSON.stringify(b);
 }
 
-const RETRYABLE = new Set([404, 429, 500, 503]);
+const RETRYABLE = new Set([404, 408, 429, 500, 503]);
+
+// Süre hem bağlantıyı hem gövdenin okunmasını kapsar. Her model kendi süresini alır.
+async function timedRequest(ms, outer, request) {
+  const controller = new AbortController();
+  const cancel = () => controller.abort(outer.reason);
+  if (outer?.aborted) throw outer.reason;
+  outer?.addEventListener('abort', cancel, { once: true });
+  let timeout;
+  const arm = () => {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => controller.abort(), ms);
+  };
+  arm();
+  try {
+    return await request(controller.signal, arm);
+  } catch (error) {
+    if (outer?.aborted) throw outer.reason;
+    if (controller.signal.aborted) {
+      throw new GeminiError(408, 'Gemini zamanında yanıt vermedi. Yeniden dene.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeout);
+    outer?.removeEventListener('abort', cancel);
+  }
+}
+
+// Hata sayfası JSON olmayabilir. İptal ve zaman aşımı hatalarını yutma.
+async function checkStatus(response) {
+  if (response.ok) return;
+  let message = '';
+  try {
+    const data = await response.json();
+    message = data?.error?.message || '';
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+  throw new GeminiError(response.status, human(response.status, message));
+}
 
 // Zincirdeki ilk çalışan modelle çağırır. preferred varsa önce o denenir.
 async function withChain(chain, preferred, fn, onModel) {
@@ -56,32 +95,31 @@ async function withChain(chain, preferred, fn, onModel) {
 }
 
 export async function generate(key, opts, { chain = FAST_CHAIN, preferred, onModel } = {}) {
-  return withChain(chain, preferred, async (model) => {
+  return withChain(chain, preferred, model => timedRequest(150000, undefined, async signal => {
     const r = await fetch(`${API}/models/${model}:generateContent`, {
-      method: 'POST',
-      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
-      body: body(opts),
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new GeminiError(r.status, human(r.status, j?.error?.message || ''));
-    const text = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
-    if (!text) throw new GeminiError(500, 'Gemini boş yanıt döndürdü.');
-    return { text, model };
-  }, onModel);
-}
-
-export async function stream(key, opts, { chain = WRITER_CHAIN, preferred, onModel, onText, signal } = {}) {
-  return withChain(chain, preferred, async (model) => {
-    const r = await fetch(`${API}/models/${model}:streamGenerateContent?alt=sse`, {
       method: 'POST',
       headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
       body: body(opts),
       signal,
     });
-    if (!r.ok) {
-      const j = await r.json().catch(() => ({}));
-      throw new GeminiError(r.status, human(r.status, j?.error?.message || ''));
-    }
+    await checkStatus(r);
+    const j = await r.json();
+    if (j.candidates?.[0]?.finishReason !== 'STOP') throw new Error('Gemini yanıtı eksik. İşlem tamamlanmadı.');
+    const text = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
+    if (!text) throw new GeminiError(500, 'Gemini boş yanıt döndürdü.');
+    return { text, model };
+  }), onModel);
+}
+
+export async function stream(key, opts, { chain = WRITER_CHAIN, preferred, onModel, onText, signal } = {}) {
+  return withChain(chain, preferred, model => timedRequest(90000, signal, async (requestSignal, arm) => {
+    const r = await fetch(`${API}/models/${model}:streamGenerateContent?alt=sse`, {
+      method: 'POST',
+      headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' },
+      body: body(opts),
+      signal: requestSignal,
+    });
+    await checkStatus(r);
     const reader = r.body.getReader();
     const dec = new TextDecoder();
     let buf = '';
@@ -89,8 +127,9 @@ export async function stream(key, opts, { chain = WRITER_CHAIN, preferred, onMod
     let finish = '';
     for (;;) {
       const { value, done } = await reader.read();
-      if (done) break;
-      buf += dec.decode(value, { stream: true });
+      if (value?.byteLength) arm();
+      if (done) buf += dec.decode() + '\n';
+      else buf += dec.decode(value, { stream: true });
       let i;
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim();
@@ -102,12 +141,14 @@ export async function stream(key, opts, { chain = WRITER_CHAIN, preferred, onMod
           if (c?.finishReason) finish = c.finishReason;
           const t = (c?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || '').join('');
           if (t) { full += t; onText?.(full); }
-        } catch { /* yarım satır */ }
+        } catch { throw new Error("Gemini akışı okunamadı."); }
       }
+      if (done) break;
     }
+    if (full && finish !== 'STOP') throw new Error('Yarım yanıt kaydedilmedi. Lütfen yeniden dene.');
     if (!full) throw new GeminiError(503, 'Gemini yanıt üretmedi' + (finish ? ` (${finish})` : '') + '.');
     return { text: full, model, finish };
-  }, onModel);
+  }), onModel);
 }
 
 export function fileToPart(file) {

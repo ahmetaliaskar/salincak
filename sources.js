@@ -179,6 +179,21 @@ function apaAuthors(a) {
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+// PubMed son sayfanın ortak basamaklarını atabilir (375-81, 1493-506).
+// Arşivlenmiş künyeleri de aynı şekilde, yalnız görüntüleme sırasında biçimlendir.
+function apaPages(pages) {
+  return String(pages).replace(/\b([A-Za-z]*)(\d+)\s*[-–—]\s*([A-Za-z]*)(\d+)\b/g,
+    (_, prefix, start, endPrefix, end) => {
+      if ((!endPrefix || endPrefix === prefix) && end.length < start.length) {
+        const base = 10 ** end.length;
+        let last = Math.floor(Number(start) / base) * base + Number(end);
+        if (last < Number(start)) last += base;
+        end = String(last);
+      }
+      return prefix + start + '–' + (endPrefix || prefix) + end;
+    }).replace(/(\d)\s*[-—]\s*(?=\w*\d)/g, '$1–');
+}
+
 export function apaHTML(s) {
   const au = esc(apaAuthors(s.authors || []));
   const auPart = au ? `${au}${s.editors ? ' (Ed.).' : au.endsWith('.') ? '' : '.'}` : '';
@@ -188,7 +203,7 @@ export function apaHTML(s) {
   }
   const vol = s.volume ? `, <i>${esc(s.volume)}</i>` : '';
   const iss = s.issue ? `(${esc(s.issue)})` : '';
-  const pg = s.pages ? `, ${esc(s.pages)}` : '';
+  const pg = s.pages ? `, ${esc(apaPages(s.pages))}` : '';
   const link = s.doi ? ` <a href="https://doi.org/${esc(s.doi)}" target="_blank" rel="noopener">https://doi.org/${esc(s.doi)}</a>`
     : s.pmid ? ` <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(s.pmid)}/" target="_blank" rel="noopener">PMID: ${esc(s.pmid)}</a>` : '';
   return `${auPart} ${year} ${esc(s.title)}. <i>${esc(s.journal)}</i>${vol}${iss}${pg}.${link}`;
